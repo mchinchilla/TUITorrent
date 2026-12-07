@@ -18,6 +18,18 @@ public sealed class MonoTorrentManager : ITorrentManager, IAsyncDisposable
     private readonly SemaphoreSlim _persistLock = new(1, 1);
     private readonly TorrentStateStore _stateStore = new();
 
+    // Upper bound for the final "stopped" tracker announce. Without it MonoTorrent
+    // waits for slow or unreachable trackers, which blocked pause/remove for ~1 min.
+    private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(3);
+
+    private readonly CancellationTokenSource _sweepCts = new();
+    private readonly Task _noSeedSweep;
+
+    public MonoTorrentManager()
+    {
+        _noSeedSweep = NoSeedSweepAsync(_sweepCts.Token);
+    }
+
     private sealed record ManagedTorrent(
         TorrentManager Manager,
         string Id,
@@ -105,7 +117,7 @@ public sealed class MonoTorrentManager : ITorrentManager, IAsyncDisposable
                     Priority = p.Priority
                 };
 
-                _torrents[p.Id] = managed;
+                Track(managed);
 
                 if (p.WasDownloading)
                     await manager.StartAsync();
@@ -159,7 +171,7 @@ public sealed class MonoTorrentManager : ITorrentManager, IAsyncDisposable
             manager, id, persistedSource, config.Source.DisplayName,
             config.OutputDirectory, config.SeedAfterDownload, DateTime.UtcNow);
 
-        _torrents[id] = managed;
+        Track(managed);
         await manager.StartAsync();
         await PersistStateAsync();
 
@@ -183,7 +195,7 @@ public sealed class MonoTorrentManager : ITorrentManager, IAsyncDisposable
     {
         if (_torrents.TryGetValue(id, out var managed))
         {
-            await managed.Manager.StopAsync();
+            await managed.Manager.StopAsync(StopTimeout);
             await PersistStateAsync();
         }
     }
@@ -201,7 +213,7 @@ public sealed class MonoTorrentManager : ITorrentManager, IAsyncDisposable
     {
         if (_torrents.TryRemove(id, out var managed))
         {
-            await managed.Manager.StopAsync();
+            await managed.Manager.StopAsync(StopTimeout);
             if (_engine is not null)
                 await _engine.RemoveAsync(managed.Manager);
             _stateStore.DeleteCachedTorrentFile(id);
@@ -222,7 +234,7 @@ public sealed class MonoTorrentManager : ITorrentManager, IAsyncDisposable
     {
         if (_torrents.TryRemove(id, out var managed))
         {
-            await managed.Manager.StopAsync();
+            await managed.Manager.StopAsync(StopTimeout);
 
             var savePath = managed.OutputDirectory;
             var torrentName = managed.Manager.Torrent?.Name;
@@ -271,6 +283,42 @@ public sealed class MonoTorrentManager : ITorrentManager, IAsyncDisposable
         }
     }
 
+    private void Track(ManagedTorrent managed) => _torrents[managed.Id] = managed;
+
+    /// <summary>
+    /// --no-seed: MonoTorrent switches a complete torrent to Seeding on its own, and
+    /// does not always raise TorrentStateChanged for it (e.g. when the last pieces come
+    /// from web seeds), so completed torrents are detected by polling instead.
+    /// </summary>
+    private async Task NoSeedSweepAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                foreach (var managed in _torrents.Values)
+                {
+                    if (managed.SeedAfterDownload || managed.Manager.State != TorrentState.Seeding)
+                        continue;
+
+                    try
+                    {
+                        await managed.Manager.StopAsync(StopTimeout);
+                        await PersistStateAsync();
+                    }
+                    catch (Exception)
+                    {
+                        // Removed or disposed meanwhile; retried on the next tick if still present.
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
     private static TorrentInfo ToTorrentInfo(ManagedTorrent m)
     {
         var state = m.Manager.State switch
@@ -278,7 +326,7 @@ public sealed class MonoTorrentManager : ITorrentManager, IAsyncDisposable
             TorrentState.Downloading => TorrentStatus.Downloading,
             TorrentState.Seeding => TorrentStatus.Seeding,
             TorrentState.Hashing => TorrentStatus.Hashing,
-            TorrentState.Stopped => TorrentStatus.Stopped,
+            TorrentState.Stopped or TorrentState.Stopping => TorrentStatus.Stopped,
             TorrentState.Error => TorrentStatus.Error,
             _ => TorrentStatus.Starting
         };
@@ -306,8 +354,12 @@ public sealed class MonoTorrentManager : ITorrentManager, IAsyncDisposable
         if (_disposed) return;
         _disposed = true;
 
-        foreach (var managed in _torrents.Values)
-            await managed.Manager.StopAsync();
+        await _sweepCts.CancelAsync();
+        await _noSeedSweep;
+        _sweepCts.Dispose();
+
+        // Stop all torrents in parallel, each with a bounded tracker announce.
+        await Task.WhenAll(_torrents.Values.Select(m => m.Manager.StopAsync(StopTimeout)));
 
         _engine?.Dispose();
         _engineLock.Dispose();

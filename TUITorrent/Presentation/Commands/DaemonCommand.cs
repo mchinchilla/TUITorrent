@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using Serilog;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -31,12 +32,20 @@ public class DaemonStartCommand : AsyncCommand<DaemonStartCommand.Settings>
         await using var server = new DaemonServer(manager, logger);
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        Console.CancelKeyPress += (_, e) =>
+
+        // Ctrl+C (SIGINT) and SIGTERM (kill, systemctl stop, system shutdown) both
+        // take the graceful path: persist state, stop torrents, remove socket/pid/lock.
+        // Registrations are declared after cts so they are disposed before it.
+        void OnShutdownSignal(PosixSignalContext ctx)
         {
-            e.Cancel = true;
+            ctx.Cancel = true; // suppress the default "terminate now" behavior
+            logger.Information("Received {Signal}, shutting down", ctx.Signal);
             AnsiConsole.MarkupLine("[yellow]Shutting down daemon...[/]");
             cts.Cancel();
-        };
+        }
+
+        using var sigint = PosixSignalRegistration.Create(PosixSignal.SIGINT, OnShutdownSignal);
+        using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, OnShutdownSignal);
 
         try
         {
