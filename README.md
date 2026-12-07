@@ -113,6 +113,15 @@ dotnet publish TUITorrent -c Release -r linux-x64 --self-contained true \
   -p:PublishReadyToRun=true -p:EnableCompressionInSingleFile=true -o dist
 ```
 
+To build a **Linux Native AOT** binary from any OS with Docker (~16 MB, no .NET runtime or `libicu` needed,
+only `libc`), use the helper script. It compiles inside a Debian 13 container so the binary runs on Debian 13
+and newer distributions:
+
+```bash
+scripts/build-linux-aot.sh                  # -> dist/linux-x64-aot/tuitorrent
+scripts/build-linux-aot.sh linux-arm64      # -> dist/linux-arm64-aot/tuitorrent
+```
+
 ---
 
 ## 📖 Commands
