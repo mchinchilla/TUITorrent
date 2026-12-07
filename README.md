@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-1.0.0-blue" alt="Version 1.0.0" />
+  <img src="https://img.shields.io/github/v/tag/mchinchilla/TUITorrent?label=Version&color=blue" alt="Version" />
   <img src="https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet" alt=".NET 11" />
   <img src="https://img.shields.io/badge/License-MIT-green" alt="MIT License" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey" alt="Platform" />
@@ -69,7 +69,7 @@ dotnet build
 
 # 2. Check version
 dotnet run --project TUITorrent -- --version
-# → 1.0.0
+# → 1.1.0
 
 # 3. Download a torrent (daemon starts automatically)
 dotnet run --project TUITorrent -- dl "magnet:?xt=urn:btih:..." -f
@@ -428,10 +428,10 @@ tuitorrent daemon status
 
 ```bash
 tuitorrent --version
-# → 1.0.0
+# → 1.1.0
 
 tuitorrent -v
-# → 1.0.0
+# → 1.1.0
 ```
 
 ---
@@ -709,6 +709,28 @@ TUITorrent/
 | [Spectre.Console.Cli](https://spectreconsole.net/cli/) | 0.57.2 | CLI argument parsing & DI |
 | [Serilog](https://serilog.net/) | 4.4.2 | Structured logging |
 | [Microsoft.Extensions.DI](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection) | 11.0.0 | Dependency injection |
+| [MinVer](https://github.com/adamralph/minver) | 8.0.0 | Version from git tags (build-time only) |
+
+---
+
+## 🏷️ Versioning
+
+The version is not hard-coded: [MinVer](https://github.com/adamralph/minver) derives it from git tags at build time
+(`tuitorrent --version`).
+
+| Built from | Version |
+|---|---|
+| A commit tagged `v1.2.0` | `1.2.0` |
+| 3 commits after `v1.2.0` | `1.2.1-alpha.0.3` |
+| A copy without git history | `0.0.0-alpha.0` |
+
+To release a new version, tag the commit and push the tag, then build:
+
+```bash
+git tag v1.2.0
+git push origin v1.2.0
+scripts/build-linux-aot.sh
+```
 
 ---
 

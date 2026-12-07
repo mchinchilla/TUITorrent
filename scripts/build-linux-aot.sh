@@ -49,13 +49,16 @@ docker run --rm --platform "$PLATFORM" \
   "$BASE_IMAGE" bash -euo pipefail -c '
     apt-get update -qq >/dev/null
     apt-get install -y -qq --no-install-recommends \
-      curl ca-certificates clang zlib1g-dev libicu76 >/dev/null
+      curl ca-certificates clang zlib1g-dev libicu76 git >/dev/null
 
     curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
     bash /tmp/dotnet-install.sh --version "$SDK_VERSION" --install-dir /opt/dotnet >/dev/null
     export PATH=/opt/dotnet:$PATH DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 
     echo "glibc $(ldd --version | head -1 | grep -oE "[0-9.]+$"), .NET SDK $(dotnet --version), $(clang --version | head -1)"
+
+    # MinVer reads the version from git tags; the copied repo belongs to the host user.
+    git config --global --add safe.directory "*"
 
     cp -r /src /work
     rm -rf /work/TUITorrent/bin /work/TUITorrent/obj
