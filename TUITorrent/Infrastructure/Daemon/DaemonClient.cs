@@ -7,7 +7,7 @@ using TUITorrent.Domain.ValueObjects;
 
 namespace TUITorrent.Infrastructure.Daemon;
 
-public class DaemonClient : ITorrentManager
+public sealed class DaemonClient : ITorrentManager
 {
     public async Task<string> AddAsync(DownloadConfiguration config, CancellationToken cancellationToken = default)
     {
@@ -85,19 +85,22 @@ public class DaemonClient : ITorrentManager
         var exePath = Environment.ProcessPath
                       ?? throw new InvalidOperationException("Cannot determine executable path.");
 
-        var arguments = exitWhenDone ? "daemon start --exit-when-done" : "daemon start";
+        string[] arguments = exitWhenDone
+            ? ["daemon", "start", "--exit-when-done"]
+            : ["daemon", "start"];
 
-        var startInfo = new ProcessStartInfo
+        // .NET 11: start the daemon detached from this terminal session (so a
+        // Ctrl+C in the client does not reach it) and release every handle
+        // immediately. Standard streams go to the null device instead of pipes
+        // that nobody reads; the daemon logs to its own file.
+        var startInfo = new ProcessStartInfo(exePath, arguments)
         {
-            FileName = exePath,
-            Arguments = arguments,
             UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
+            CreateNoWindow = true,
+            StartDetached = true
         };
 
-        Process.Start(startInfo);
+        Process.StartAndForget(startInfo);
 
         // Wait for the socket to appear
         for (var i = 0; i < 30; i++)

@@ -1,14 +1,14 @@
 <p align="center">
   <h1 align="center">🌊 TUITorrent (Text UI Torrent)</h1>
   <p align="center">
-    A terminal-based BitTorrent client built with .NET 10<br/>
+    A terminal-based BitTorrent client built with .NET 11<br/>
     Daemon architecture · Pause / Resume · Download priority · State persistence · Real-time TUI
   </p>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Version-1.0.0-blue" alt="Version 1.0.0" />
-  <img src="https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet" alt=".NET 10" />
+  <img src="https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet" alt=".NET 11" />
   <img src="https://img.shields.io/badge/License-MIT-green" alt="MIT License" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey" alt="Platform" />
   <img src="https://img.shields.io/badge/UI-Spectre.Console-blueviolet" alt="Spectre.Console" />
@@ -90,6 +90,27 @@ Or publish as a standalone binary:
 ```bash
 dotnet publish TUITorrent -c Release -o dist
 ./dist/tuitorrent dl "magnet:?xt=urn:btih:..." -f
+```
+
+Or as a self-contained **Native AOT** binary (no .NET runtime needed; on an Apple Silicon Mac, commands start in ~10 ms instead of ~70–110 ms with JIT).
+Use the runtime identifier of your platform (`osx-arm64`, `osx-x64`, `linux-x64`, `linux-arm64`, `win-x64`, ...):
+
+```bash
+dotnet publish TUITorrent -c Release -r osx-arm64 -p:PublishAot=true -o dist
+./dist/tuitorrent dl "magnet:?xt=urn:btih:..." -f
+```
+
+> Native AOT requires the platform's native toolchain (Xcode command line tools on macOS, `clang` on Linux,
+> the "Desktop development with C++" workload on Windows). Spectre.Console.Cli is reflection-based, so its
+> assembly and the app's command types are preserved whole by the trimmer in AOT builds (see `TUITorrent.csproj`).
+
+Linux builds (`-r linux-*`) use invariant globalization, so they don't need `libicu` installed. For example, a single
+self-contained file for a Debian server (~48 MB):
+
+```bash
+dotnet publish TUITorrent -c Release -r linux-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+  -p:PublishReadyToRun=true -p:EnableCompressionInSingleFile=true -o dist
 ```
 
 ---
@@ -366,7 +387,7 @@ Settings file: `~/.config/tuitorrent/settings.json`
 
 ### 🔧 `daemon`
 
-Manage the background daemon. Usually not needed — the daemon auto-starts on first command.
+Manage the background daemon. Usually not needed — the daemon auto-starts on first command, detached from your terminal, so pressing Ctrl+C in a client command (e.g. `download -f`, `list --watch`) never stops it. Use `daemon stop` or `--exit-when-done` to shut it down.
 
 On startup, the daemon automatically restores incomplete downloads from the previous session. Torrents that were actively downloading resume automatically; paused torrents remain paused.
 
@@ -675,10 +696,10 @@ TUITorrent/
 | Library | Version | Purpose |
 |---|---|---|
 | [MonoTorrent](https://github.com/alanmcgovern/monotorrent) | 3.0.2 | BitTorrent protocol engine |
-| [Spectre.Console](https://spectreconsole.net/) | 0.54.0 | Terminal UI rendering |
-| [Spectre.Console.Cli](https://spectreconsole.net/cli/) | 0.53.1 | CLI argument parsing & DI |
-| [Serilog](https://serilog.net/) | 4.2.0 | Structured logging |
-| [Microsoft.Extensions.DI](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection) | 10.0.3 | Dependency injection |
+| [Spectre.Console](https://spectreconsole.net/) | 0.57.2 | Terminal UI rendering |
+| [Spectre.Console.Cli](https://spectreconsole.net/cli/) | 0.57.2 | CLI argument parsing & DI |
+| [Serilog](https://serilog.net/) | 4.4.2 | Structured logging |
+| [Microsoft.Extensions.DI](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection) | 11.0.0 | Dependency injection |
 
 ---
 

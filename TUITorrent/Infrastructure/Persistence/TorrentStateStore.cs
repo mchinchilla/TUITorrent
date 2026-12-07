@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using TUITorrent.Domain.Enums;
 using TUITorrent.Infrastructure.Daemon;
 
@@ -15,26 +14,28 @@ public sealed record PersistedTorrent(
     bool WasDownloading,
     DateTime AddedAt);
 
-public class TorrentStateStore
+public sealed class TorrentStateStore
 {
     private static readonly string StateFilePath = Path.Combine(DaemonPaths.ConfigDir, "torrents.json");
     private static readonly string TorrentCacheDir = Path.Combine(DaemonPaths.ConfigDir, "torrents");
 
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() }
-    };
-
     public static string GetCachedTorrentPath(string id) =>
         Path.Combine(TorrentCacheDir, $"{id}.torrent");
 
-    public async Task SaveAsync(IEnumerable<PersistedTorrent> torrents)
+    public async Task SaveAsync(List<PersistedTorrent> torrents)
     {
         Directory.CreateDirectory(DaemonPaths.ConfigDir);
-        var json = JsonSerializer.Serialize(torrents.ToList(), Options);
-        await File.WriteAllTextAsync(StateFilePath, json);
+
+        // Write to a temp file and atomically swap it in, so a crash or kill
+        // mid-write never leaves a truncated torrents.json behind.
+        var tempPath = StateFilePath + ".tmp";
+        await using (var stream = File.Create(tempPath))
+        {
+            await JsonSerializer.SerializeAsync(
+                stream, torrents, PersistenceJsonContext.Default.ListPersistedTorrent);
+        }
+
+        File.Move(tempPath, StateFilePath, overwrite: true);
     }
 
     public async Task<List<PersistedTorrent>> LoadAsync()
@@ -42,8 +43,9 @@ public class TorrentStateStore
         if (!File.Exists(StateFilePath))
             return [];
 
-        var json = await File.ReadAllTextAsync(StateFilePath);
-        return JsonSerializer.Deserialize<List<PersistedTorrent>>(json, Options) ?? [];
+        await using var stream = File.OpenRead(StateFilePath);
+        return await JsonSerializer.DeserializeAsync(
+                   stream, PersistenceJsonContext.Default.ListPersistedTorrent) ?? [];
     }
 
     public async Task CacheTorrentFileAsync(string id, byte[] torrentBytes)

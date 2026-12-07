@@ -3,7 +3,7 @@ using TUITorrent.Domain.Enums;
 
 namespace TUITorrent.Application.Models;
 
-public class AppSettings
+public sealed class AppSettings
 {
     public string OutputDirectory { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
@@ -16,7 +16,7 @@ public class AppSettings
 
     public int MaxConnections { get; set; } = 200;
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<EncryptionMode>))]
     public EncryptionMode Encryption { get; set; } = EncryptionMode.Prefer;
 
     public bool SeedAfterDownload { get; set; } = true;

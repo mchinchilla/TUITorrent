@@ -4,7 +4,7 @@ using TUITorrent.Domain.Interfaces;
 
 namespace TUITorrent.Infrastructure.Persistence;
 
-public class JsonSettingsRepository : ISettingsRepository
+public sealed class JsonSettingsRepository : ISettingsRepository
 {
     private static readonly string ConfigDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
@@ -12,19 +12,14 @@ public class JsonSettingsRepository : ISettingsRepository
 
     private static readonly string ConfigFile = Path.Combine(ConfigDir, "settings.json");
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-    };
-
     public async Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default)
     {
         if (!File.Exists(ConfigFile))
             return new AppSettings();
 
         await using var stream = File.OpenRead(ConfigFile);
-        return await JsonSerializer.DeserializeAsync<AppSettings>(stream, JsonOptions, cancellationToken)
+        return await JsonSerializer.DeserializeAsync(
+                   stream, PersistenceJsonContext.Default.AppSettings, cancellationToken)
                ?? new AppSettings();
     }
 
@@ -32,6 +27,7 @@ public class JsonSettingsRepository : ISettingsRepository
     {
         Directory.CreateDirectory(ConfigDir);
         await using var stream = File.Create(ConfigFile);
-        await JsonSerializer.SerializeAsync(stream, settings, JsonOptions, cancellationToken);
+        await JsonSerializer.SerializeAsync(
+            stream, settings, PersistenceJsonContext.Default.AppSettings, cancellationToken);
     }
 }

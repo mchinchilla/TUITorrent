@@ -83,23 +83,28 @@ public sealed record TorrentInfoDto(
         info.Peers, info.Seeds, info.TotalSizeBytes, info.AddedAt, info.Priority);
 }
 
+/// <summary>
+/// Source-generated (reflection-free, trim/AOT-safe) metadata for the daemon
+/// wire protocol. Messages are single-line JSON, so output is never indented.
+/// </summary>
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    UseStringEnumConverter = true)]
+[JsonSerializable(typeof(DaemonRequest))]
+[JsonSerializable(typeof(DaemonResponse))]
+internal sealed partial class DaemonJsonContext : JsonSerializerContext;
+
 public static class DaemonSerializer
 {
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter() }
-    };
-
     public static string SerializeRequest(DaemonRequest request) =>
-        JsonSerializer.Serialize(request, Options);
+        JsonSerializer.Serialize(request, DaemonJsonContext.Default.DaemonRequest);
 
     public static DaemonRequest? DeserializeRequest(string json) =>
-        JsonSerializer.Deserialize<DaemonRequest>(json, Options);
+        JsonSerializer.Deserialize(json, DaemonJsonContext.Default.DaemonRequest);
 
     public static string SerializeResponse(DaemonResponse response) =>
-        JsonSerializer.Serialize(response, Options);
+        JsonSerializer.Serialize(response, DaemonJsonContext.Default.DaemonResponse);
 
     public static DaemonResponse? DeserializeResponse(string json) =>
-        JsonSerializer.Deserialize<DaemonResponse>(json, Options);
+        JsonSerializer.Deserialize(json, DaemonJsonContext.Default.DaemonResponse);
 }

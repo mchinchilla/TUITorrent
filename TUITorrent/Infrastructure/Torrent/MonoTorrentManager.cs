@@ -9,7 +9,7 @@ using TUITorrent.Infrastructure.Persistence;
 
 namespace TUITorrent.Infrastructure.Torrent;
 
-public class MonoTorrentManager : ITorrentManager, IAsyncDisposable
+public sealed class MonoTorrentManager : ITorrentManager, IAsyncDisposable
 {
     private static readonly HttpClient HttpClient = new();
     private ClientEngine? _engine;

@@ -4,7 +4,7 @@ using TUITorrent.Domain.Interfaces;
 
 namespace TUITorrent.Application.Services;
 
-public class SettingsAppService
+public sealed class SettingsAppService
 {
     private readonly ISettingsRepository _repository;
 

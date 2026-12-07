@@ -7,7 +7,7 @@ using TUITorrent.Infrastructure.Torrent;
 
 namespace TUITorrent.Infrastructure.Daemon;
 
-public class DaemonServer : IAsyncDisposable
+public sealed class DaemonServer : IAsyncDisposable
 {
     private readonly MonoTorrentManager _manager;
     private readonly ILogger _logger;

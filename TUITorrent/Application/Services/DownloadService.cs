@@ -3,7 +3,7 @@ using TUITorrent.Domain.ValueObjects;
 
 namespace TUITorrent.Application.Services;
 
-public class DownloadService
+public sealed class DownloadService
 {
     private readonly ITorrentManager _manager;
     private readonly ISettingsRepository _settingsRepository;
